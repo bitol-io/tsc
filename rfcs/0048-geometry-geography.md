@@ -19,7 +19,7 @@ Applies to:
 
 ## Summary
 
-This RFC introduces two new values for `logicalType` in ODCS — `geometry` and `geography` — together with a dedicated set of `logicalTypeOptions` (`subType`, `crs`, `dimensions`, `algorithm`, `encoding`, `bbox`, `orientation`, and `epoch`). `geometry` represents shapes in a flat-earth (planar/Euclidean) coordinate system; `geography` represents coordinates on a round-earth (spherical/ellipsoidal) model. Both align with ISO 19125-1 (Simple Features for SQL), Apache Iceberg v3, GeoArrow, GeoParquet 2.0, and the Apache Parquet native `GEOMETRY` / `GEOGRAPHY` logical types. The physical encoding format (WKT, WKB, GeoJSON, etc.) is captured by the `encoding` option in `logicalTypeOptions`, while `physicalType` carries the target system's native column type.
+This RFC introduces two new values for `logicalType` in ODCS — `geometry` and `geography` — together with a dedicated set of `logicalTypeOptions` (`subType`, `crs`, `dimensions`, `algorithm`, `encoding`, `bbox`, `orientation`, and `epoch`) and an optional schema-level `spatialExtent` property for dataset-level discovery and spatial validation. `geometry` represents shapes in a flat-earth (planar/Euclidean) coordinate system; `geography` represents coordinates on a round-earth (spherical/ellipsoidal) model. Both align with ISO 19125-1 (Simple Features for SQL), Apache Iceberg v3, GeoArrow, GeoParquet 2.0, and the Apache Parquet native `GEOMETRY` / `GEOGRAPHY` logical types. `physicalType` carries the target system's native column type, while `encoding` in `logicalTypeOptions` acts as an optional serialisation hint when geospatial values are stored in generic physical types such as `STRING`, `BINARY`, or `JSON`.
 
 ## Motivation
 
@@ -39,13 +39,13 @@ Adding `geometry` and `geography` as first-class logical types matches the prece
 
 1. **Parcel and land-registry data**: A data contract declares a `parcel_boundary` column as `logicalType: geometry` with `subType: Polygon` and `crs: EPSG:28992`, letting GIS tools load the correct projection without manual configuration.
 2. **Ride-sharing and logistics**: A `pickup_location` column is declared as `logicalType: geography` (round-earth), ensuring that distance calculations account for Earth's curvature.
-3. **Sensor and IoT data**: A `gps_track` column is typed `logicalType: geography`, `subType: LineString`, `dimensions: 3` (XYZ with altitude), enabling spatial analytics over device trajectories.
+3. **Sensor and IoT data**: A `gps_track` column is typed `logicalType: geography`, `subType: LineString`, `dimensions: XYZ` (3D with altitude), enabling spatial analytics over device trajectories.
 4. **Data lakehouse migration**: Teams migrating geospatial tables from PostGIS to Snowflake or from Hive to Iceberg v3 use the contract to generate correct DDL without hand-editing.
 5. **Multi-system interoperability**: GeoParquet and GeoArrow consumers discover from the contract which CRS and geometry type to expect, removing the need to inspect file-level metadata separately.
 
 ### Alignment with guiding values
 
-- **Small standard over large**: This RFC adds two `logicalType` values and six `logicalTypeOptions`. No new top-level structures.
+- **Small standard over large**: This RFC adds two `logicalType` values, eight `logicalTypeOptions`, and one optional schema-level `spatialExtent` property.
 - **Interoperability over readability**: The shape maps onto PostGIS, BigQuery, Snowflake, Databricks, DuckDB, Apache Sedona, GeoParquet, GeoArrow, and Apache Iceberg v3.
 - **Non-breaking**: `geometry` and `geography` are new optional `logicalType` values. Existing contracts are unaffected.
 
@@ -58,7 +58,7 @@ Geospatial data comes in two flavours:
 - **`geometry`** — uses a flat-earth (Euclidean/planar) coordinate system. Coordinates are interpreted as points on a plane using straight-line arithmetic. Fast and suitable for local or projected coordinate systems (e.g., engineering drawings, city-scale maps).
 - **`geography`** — uses a round-earth (geodetic/spherical or ellipsoidal) model. Coordinates are longitude/latitude on Earth's surface. Distance and area calculations account for the Earth's curvature. Preferred for global or cross-regional data.
 
-The physical encoding (how the bytes are laid out on disk) is separate from both the logical type and the target system's column type. It is captured by the `encoding` option in `logicalTypeOptions`:
+When geospatial values are stored inside a generic physical column (`STRING`, `BINARY`, `JSON`) or exchanged between systems, the serialisation format can be declared via the optional `encoding` hint in `logicalTypeOptions`. Native spatial column types (such as PostGIS `geometry`, BigQuery `GEOGRAPHY`, Snowflake `GEOGRAPHY`, or Apache Iceberg v3 `geometry`/`geography`) manage wire and storage serialisation through drivers and SQL functions (`ST_AsText`, `ST_AsBinary`), and typically omit `encoding`:
 
 | `encoding` value | Description                                                                                                    |
 | ---------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -68,7 +68,7 @@ The physical encoding (how the bytes are laid out on disk) is separate from both
 | `ewkt`           | Extended WKT — PostGIS extension that embeds the SRID in the string                                            |
 | `ewkb`           | Extended WKB — PostGIS extension that embeds the SRID in binary form                                           |
 
-`physicalType` carries the target system's native column type (e.g. `GEOMETRY` in PostGIS, `GEOGRAPHY` in BigQuery, `STRING` in Databricks). See the [Physical type mapping](#physical-type-mapping) section below.
+`physicalType` carries the target system's native column type (e.g. `geometry` in PostGIS, `GEOGRAPHY` in BigQuery, `STRING` or `BINARY` when stored as text/bytes in Databricks). See the [Physical type mapping](#physical-type-mapping) section below.
 
 ### New `logicalType` values
 
@@ -81,13 +81,13 @@ The physical encoding (how the bytes are laid out on disk) is separate from both
 
 | Option       | Applies to            | Required | Type    | Description                                                                                                                                                                                                                                        |
 | ------------ | --------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `subType`    | geometry, geography   | No       | string  | The geometry subtype per ISO 19125-1. One of `Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon`, `GeometryCollection`. When omitted, any subtype is accepted.                                                       |
-| `crs`         | geometry, geography   | Yes (geometry) / No (geography) | string  | The Coordinate Reference System. Accepted forms: authority codes (e.g. `EPSG:4326`, `OGC:CRS84`) — **recommended**; OGC URN identifiers (e.g. `urn:ogc:def:crs:EPSG::4326`); an inline PROJJSON document (as a JSON string); a `srid:<n>` SRID reference (e.g. `srid:0` for unspecified); or a `projjson:<key>` reference to a PROJJSON blob stored elsewhere in metadata. Required for `geometry` — no universal default exists for planar coordinate systems. When omitted for `geography`, `EPSG:4326` (WGS 84) is assumed; note that GeoParquet 2.0 and Parquet native geospatial use the equivalent `OGC:CRS84` to make the (longitude, latitude) axis order explicit. |
-| `dimensions` | geometry, geography   | No       | integer | Number of coordinate dimensions: `2` (XY, default), `3` (XYZ or XYM), `4` (XYZM).                                                                                                                                                                |
-| `algorithm`   | geography only        | No       | string  | Interpretation of edges between vertices. One of `spherical` (great-circle arcs on a sphere, default), `vincenty` (Vincenty's formulae on an ellipsoid), `thomas`, `andoyer`, or `karney` (GeographicLib). Values align with Apache Parquet native geospatial and GeoParquet 2.0. Ignored for `geometry` (edges are always planar). |
-| `encoding`    | geometry, geography   | No       | string  | The physical serialisation format of the geometry value. One of `wkb` (canonical for GeoParquet 2.0 and Parquet native geospatial), `wkt`, `geojson`, `ewkt`, `ewkb`. When omitted, the encoding is system-defined or unspecified.                |
-| `bbox`        | geometry, geography   | No       | array   | Bounding box of the column's spatial data, expressed in the column's own `crs` (matching GeoParquet 2.0). Format: `[xmin, ymin, xmax, ymax]` for 2D data; `[xmin, ymin, zmin, xmax, ymax, zmax]` when a Z dimension is present; `[xmin, ymin, zmin, mmin, xmax, ymax, zmax, mmax]` when both Z and M are present. Used as a spatial extent validation hint. |
-| `orientation` | geometry, geography   | No       | string  | Winding order for polygon rings. Currently only `counterclockwise` is defined (exterior rings counterclockwise, interior rings clockwise), matching GeoParquet 2.0. Recommended for `geography` with non-planar edges to avoid ambiguity around which side of a ring is "inside". |
+| `subType`    | geometry, geography   | No       | string or array | The geometry subtype(s) per ISO 19125-1. Accepts a single string or an array of strings (e.g. `[Polygon, MultiPolygon]`) from `Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon`, `GeometryCollection`. When omitted, any subtype is accepted. |
+| `crs`         | geometry, geography   | Yes      | string  | The Coordinate Reference System. Accepted forms: authority codes (e.g. `OGC:CRS84`, `EPSG:4326`) — **recommended**; OGC URN identifiers (e.g. `urn:ogc:def:crs:OGC::CRS84`, `urn:ogc:def:crs:EPSG::4326`); or an inline PROJJSON document (as a JSON string). **Required** for both `geometry` and `geography` — omitting the CRS forces silent assumptions around datum (e.g. WGS 84 vs ETRS89/NAD83) and axis order (`EPSG:4326` vs `OGC:CRS84`). For standard WGS 84 `(longitude, latitude)` geographic data, `OGC:CRS84` is recommended (aligning with GeoJSON, GeoParquet 2.0, Parquet native geospatial, and Iceberg v3). |
+| `dimensions` | geometry, geography   | No       | string  | Coordinate axes present: `XY` (2D, default), `XYZ` (3D with elevation/altitude), `XYM` (2D with linear measure), or `XYZM` (3D with elevation and measure). Explicit axis labels avoid ambiguity between `XYZ` and `XYM`. |
+| `algorithm`   | geography only        | No       | string  | Optional interoperability hint for engines and formats supporting configurable edge interpolation between vertices (e.g. Apache Iceberg v3, GeoParquet 2.0, Apache Parquet). One of `spherical` (great-circle arcs on a sphere, default), `vincenty` (Vincenty's formulae on an ellipsoid), `thomas`, `andoyer`, or `karney` (GeographicLib). Ignored for `geometry` (edges are always planar). |
+| `encoding`    | geometry, geography   | No       | string  | Optional serialisation hint indicating how the geometry value is encoded when stored in a generic `physicalType` (`STRING`, `BINARY`, `JSON`) or during file interchange. One of `wkb` (canonical for GeoParquet 2.0 and Parquet native geospatial), `wkt`, `geojson`, `ewkt`, `ewkb`. Typically omitted for native spatial column types. |
+| `bbox`        | geometry, geography   | No       | array   | Expected contractual spatial bounds of the column, expressed in the column's own `crs` (distinct from mutable observed physical file statistics). Format: `[xmin, ymin, xmax, ymax]` for `XY`; `[xmin, ymin, zmin, xmax, ymax, zmax]` for `XYZ`; `[xmin, ymin, mmin, xmax, ymax, mmax]` for `XYM`; `[xmin, ymin, zmin, mmin, xmax, ymax, zmax, mmax]` for `XYZM`. Used as a spatial extent validation hint. |
+| `orientation` | geometry, geography   | No       | string  | Optional interoperability hint for polygon ring winding order (matching GeoParquet 2.0 and RFC 7946). Currently only `counterclockwise` is defined (exterior rings counterclockwise, interior rings clockwise). Recommended for `geography` with non-planar edges to avoid ambiguity around which side of a ring is "inside". |
 | `epoch`       | geometry, geography   | No       | number  | Decimal year (e.g. `2021.47`) indicating the coordinate epoch for dynamic CRSs whose reference frames evolve over time. Optional; only meaningful when the `crs` is dynamic. |
 
 ### Example 1: Minimal — a GPS coordinate column
@@ -108,9 +108,10 @@ schema:
         required: true
       - name: location
         logicalType: geography
+        physicalType: GEOGRAPHY
         required: true
         logicalTypeOptions:
-          encoding: wkt
+          crs: OGC:CRS84
 ```
 
 ### Example 2: Structured — a cadastral parcel table with polygons
@@ -135,20 +136,21 @@ schema:
         required: true
       - name: boundary
         logicalType: geometry
+        physicalType: BINARY
         required: true
         description: "Parcel boundary polygon in the Dutch RD New projection."
         logicalTypeOptions:
-          subType: Polygon
+          subType: [Polygon, MultiPolygon]
           crs: EPSG:28992
-          dimensions: 2
+          dimensions: XY
           encoding: wkb
       - name: centroid
         logicalType: geometry
+        physicalType: GEOMETRY
         logicalTypeOptions:
           subType: Point
           crs: EPSG:28992
-          dimensions: 2
-          encoding: wkt
+          dimensions: XY
 ```
 
 ### Example 3: 3D trajectory with geography
@@ -164,12 +166,13 @@ schema:
         required: true
       - name: trajectory
         logicalType: geography
+        physicalType: BINARY
         required: true
         description: "Full 3D flight path (longitude, latitude, altitude in metres)."
         logicalTypeOptions:
           subType: LineString
-          crs: EPSG:4326
-          dimensions: 3
+          crs: OGC:CRS84
+          dimensions: XYZ
           algorithm: vincenty
           encoding: wkb
 ```
@@ -183,7 +186,7 @@ The `physicalType` field carries the target system's native column type, while `
 | PostGIS (PostgreSQL)      | `geometry` / `geography`           |
 | BigQuery                  | `GEOGRAPHY`                        |
 | Snowflake                 | `GEOGRAPHY` / `GEOMETRY`           |
-| Databricks / Delta Lake   | `STRING` (WKT) or `BINARY` (WKB)  |
+| Databricks / Delta Lake   | `GEOMETRY` / `GEOGRAPHY` (native / Iceberg v3), or `STRING` (WKT) / `BINARY` (WKB) |
 | Apache Iceberg v3         | `geometry` / `geography`           |
 | DuckDB (spatial ext.)     | `GEOMETRY`                         |
 | Apache Sedona             | `geometry`                         |
@@ -196,30 +199,28 @@ The `physicalType` field carries the target system's native column type, while `
 The `crs` option accepts several forms:
 
 - **Authority codes** — e.g. `EPSG:4326`, `OGC:CRS84`. **Recommended.**
-- **OGC URN identifiers** — e.g. `urn:ogc:def:crs:EPSG::4326`.
+- **OGC URN identifiers** — e.g. `urn:ogc:def:crs:EPSG::4326`, `urn:ogc:def:crs:OGC::CRS84`.
 - **Inline PROJJSON** — a full PROJJSON document as a JSON string, for CRSs that cannot be referenced by an authority code.
-- **`srid:<n>`** — an SRID reference (e.g. `srid:0` for unspecified), aligning with Apache Parquet native geospatial.
-- **`projjson:<key>`** — a reference to a PROJJSON blob stored elsewhere in metadata.
 
 Common values:
 
 | CRS name                                                 | Authority code (recommended) | OGC URN                        |
 | -------------------------------------------------------- | ---------------------------- | ------------------------------ |
 | WGS 84 (longitude/latitude, explicit lon/lat axis order) | `OGC:CRS84`                  | `urn:ogc:def:crs:OGC::CRS84`   |
-| WGS 84 (longitude/latitude)                              | `EPSG:4326`                  | `urn:ogc:def:crs:EPSG::4326`   |
+| WGS 84 (latitude/longitude)                              | `EPSG:4326`                  | `urn:ogc:def:crs:EPSG::4326`   |
 | WGS 84 / Pseudo-Mercator                                 | `EPSG:3857`                  | `urn:ogc:def:crs:EPSG::3857`   |
 | Dutch RD New                                             | `EPSG:28992`                 | `urn:ogc:def:crs:EPSG::28992`  |
 | UTM Zone 32N                                             | `EPSG:32632`                 | `urn:ogc:def:crs:EPSG::32632`  |
 
-`EPSG:4326` and `OGC:CRS84` refer to the same datum (WGS 84); they differ only in the conventional axis order (`EPSG:4326` is defined as latitude/longitude, `OGC:CRS84` as longitude/latitude). GeoParquet 2.0 and Parquet native geospatial use `OGC:CRS84` to make the axis order unambiguous.
+`EPSG:4326` and `OGC:CRS84` refer to the same datum (WGS 84); they differ in the conventional axis order (`EPSG:4326` is officially latitude/longitude, whereas `OGC:CRS84` is longitude/latitude). GeoJSON, GeoParquet 2.0, Apache Parquet native geospatial, and Apache Iceberg v3 use `OGC:CRS84` to make `(longitude, latitude)` axis order unambiguous.
 
-When `logicalType` is `geometry`, `crs` is **required**: there is no universal default for planar coordinate systems, and assuming one leads to data quality issues.
+`crs` is **required** for both `geometry` and `geography`. For planar `geometry`, no universal default exists; for `geography`, avoiding an implicit default prevents silent datum mismatches (e.g. WGS 84 vs ETRS89/NAD83) and axis-order confusion (`EPSG:4326` vs `OGC:CRS84`).
 
-When `logicalType` is `geography` and `crs` is omitted, `EPSG:4326` (WGS 84 longitude/latitude) is assumed, matching the GeoJSON convention and the historical ODCS default. For GeoParquet 2.0 interoperability, prefer `OGC:CRS84` explicitly.
+For standard global WGS 84 `(longitude, latitude)` data, **`OGC:CRS84`** is **recommended**, matching GeoJSON, GeoParquet 2.0, Apache Parquet native geospatial, and Apache Iceberg v3.
 
 ### Geometry subtypes (ISO 19125-1)
 
-The `subType` option maps directly to the ISO 19125-1 Simple Features geometry hierarchy:
+The `subType` option maps directly to the ISO 19125-1 Simple Features geometry hierarchy and accepts either a single subtype string or an array of allowed subtypes (e.g. `[Polygon, MultiPolygon]`):
 
 | `subType` value      | Description                                         |
 | -------------------- | --------------------------------------------------- |
@@ -233,24 +234,25 @@ The `subType` option maps directly to the ISO 19125-1 Simple Features geometry h
 
 #### Mapping to GeoParquet 2.0 `geometry_types`
 
-GeoParquet 2.0 expresses the set of subtypes present in a column as an array of strings under `geometry_types`, with dimension suffixes baked into each string (` Z`, ` M`, ` ZM`). ODCS keeps `subType` (a single string, the union of allowed subtypes) and `dimensions` (an integer) as separate options, in line with the rest of `logicalTypeOptions`. The mapping is straightforward:
+GeoParquet 2.0 expresses the set of subtypes present in a column as an array of strings under `geometry_types`, with dimension suffixes baked into each string (` Z`, ` M`, ` ZM`). ODCS keeps `subType` (a string or array of strings) and `dimensions` (`XY`, `XYZ`, `XYM`, `XYZM`) as separate options, in line with the rest of `logicalTypeOptions`. The mapping is lossless and unambiguous:
 
-| ODCS `subType` + `dimensions`       | GeoParquet 2.0 `geometry_types` entry |
-| ----------------------------------- | ------------------------------------- |
-| `Point`, `dimensions: 2`            | `Point`                               |
-| `Point`, `dimensions: 3` (XYZ)      | `Point Z`                             |
-| `LineString`, `dimensions: 3` (XYM) | `LineString M`                        |
-| `Polygon`, `dimensions: 4` (XYZM)   | `Polygon ZM`                          |
+| ODCS `subType` + `dimensions`               | GeoParquet 2.0 `geometry_types` entry |
+| ------------------------------------------- | ------------------------------------- |
+| `Point`, `dimensions: XY`                   | `Point`                               |
+| `Point`, `dimensions: XYZ`                  | `Point Z`                             |
+| `LineString`, `dimensions: XYM`             | `LineString M`                        |
+| `Polygon`, `dimensions: XYZM`               | `Polygon ZM`                          |
+| `[Polygon, MultiPolygon]`, `dimensions: XY` | `["Polygon", "MultiPolygon"]`         |
 
 When `subType` is omitted (any subtype accepted), the corresponding GeoParquet 2.0 form is an empty `geometry_types` array (unknown/mixed types).
 
 ### Spatial extent (bounding box)
 
-A bounding box can be declared at two levels to document and validate the spatial extent of geospatial data. Bounding boxes are always expressed in the CRS of the geometry they describe, matching GeoParquet 2.0 (whose bbox is stated in the column's own `crs`, not forced to WGS 84).
+A bounding box can be declared at two levels to document the **expected contractual spatial scope** and validate geospatial data — distinct from mutable observed file statistics (such as GeoParquet row-group `bbox` values updated on every write).
 
 #### Column-level `bbox`
 
-The `bbox` option in `logicalTypeOptions` records the expected spatial extent of an individual geometry or geography column, expressed in the column's own `crs`. Format: `[xmin, ymin, xmax, ymax]` for 2D data; `[xmin, ymin, zmin, xmax, ymax, zmax]` when a Z dimension is present; `[xmin, ymin, zmin, mmin, xmax, ymax, zmax, mmax]` when both Z and M are present. It serves as a validation hint: values falling outside the declared bounding box indicate data quality issues.
+The `bbox` option in `logicalTypeOptions` records the expected spatial bounds of an individual geometry or geography column, expressed in the column's own `crs`. Format: `[xmin, ymin, xmax, ymax]` for `XY`; `[xmin, ymin, zmin, xmax, ymax, zmax]` for `XYZ`; `[xmin, ymin, mmin, xmax, ymax, mmax]` for `XYM`; `[xmin, ymin, zmin, mmin, xmax, ymax, zmax, mmax]` for `XYZM`. It serves as a contractual validation hint: values falling outside the declared bounding box indicate data quality issues.
 
 ```yaml
 logicalTypeOptions:
@@ -263,22 +265,22 @@ When a dataset contains multiple spatial columns, each column carries its own `b
 
 #### Table-level `spatialExtent`
 
-A `spatialExtent` block at the schema (table) level captures the combined geographic footprint of the entire dataset. Because a table may combine columns with different CRSs, the table-level `spatialExtent.bbox` MUST carry its own `crs` alongside the array. When only one spatial column exists (or all spatial columns share a CRS), reusing that column's CRS is the natural choice.
+A `spatialExtent` block at the schema (table) level captures the combined geographic footprint of the entire dataset for catalog discovery and cross-projection validation, aligned with ISO 19115 (`EX_GeographicBoundingBox`). To enable uniform indexing across datasets and catch misprojected data or swapped latitude/longitude coordinates, `spatialExtent` SHOULD be expressed in a normalized geographic CRS (`OGC:CRS84`, which is the default when `spatialExtent.crs` is omitted):
 
 ```yaml
 schema:
   - name: parcels
     physicalName: cadastral_parcels
     spatialExtent:
-      crs: EPSG:28992
-      bbox: [12621, 306846, 278026, 619256]
+      crs: OGC:CRS84
+      bbox: [3.31, 50.75, 7.23, 53.55]          # Netherlands in WGS 84 (lon, lat)
     properties:
       - name: boundary
         logicalType: geometry
         logicalTypeOptions:
           subType: Polygon
           crs: EPSG:28992
-          bbox: [12621, 306846, 278026, 619256]
+          bbox: [12621, 306846, 278026, 619256] # Expected bounds in column's own CRS
 ```
 
 ### Relationship to existing types
@@ -328,7 +330,7 @@ TBD.
 - **Non-breaking**: `geometry` and `geography` are new optional `logicalType` values; no existing contract is affected.
 - **Interoperable**: Maps cleanly onto PostGIS, BigQuery, Snowflake, Databricks/Iceberg v3, DuckDB, GeoParquet, and GeoArrow.
 - **Composable with other RFCs**: Works with [RFC-0034](0034-measures-and-dimensions.md) (geospatial columns can coexist with measures and dimensions) and [RFC-0041](0041-synonyms.md) (synonyms on geospatial columns aid discovery).
-- **Validator impact**: Contract validators MUST warn (or error) when `logicalType` is `geometry` and `logicalTypeOptions.crs` is absent — no default exists for planar coordinate systems. Validators SHOULD warn when `logicalTypeOptions.encoding` is absent for either type, as omitting it leaves the serialisation format ambiguous for consumers.
+- **Validator impact**: Contract validators MUST warn (or error) when `logicalType` is `geometry` or `geography` and `logicalTypeOptions.crs` is absent — requiring an explicit CRS prevents silent datum and axis-order assumptions (e.g. `EPSG:4326` vs `OGC:CRS84`, or WGS 84 vs ETRS89/NAD83). Validators SHOULD warn when `logicalTypeOptions.encoding` is absent **only when `physicalType` is a generic container type** (such as `STRING`, `BINARY`, or `JSON`); validators MUST NOT require `encoding` for native spatial column types. Validators MAY also check column values against declared `bbox` and/or table-level `spatialExtent` (reprojecting to `spatialExtent.crs` when needed) as a data quality check.
 - **Binary support**: The original issue request for a binary logical type is addressed by combining `logicalType: geometry` (or `geography`) with `logicalTypeOptions.encoding: wkb`.
 
 ## References
