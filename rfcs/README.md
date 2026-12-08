@@ -24,7 +24,6 @@ Proposed or under discussion — not yet approved by the TSC. These are what rem
 | [0027](0027-unstructured-data-quality.md) | Unstructured Data Quality for ODCS & ODPS |
 | [0031](0031-relatesTo.md) | Informational Relationship Types |
 | [0032](0032-imports.md) | Imports — Reusing Definitions Across Contracts |
-| [0037](0037-omms.md) | Open Maturity Model Standard (OMMS) |
 | [0039](0039-omds.md) | Open Metadata Difference Standard (OMDS) |
 | [0040](0040-oocs.md) | Open Orchestration and Control Standard (OOCS) |
 | [0044](0044-osds.md) | Open Semantic Definition Standard (OSDS) |
@@ -139,6 +138,12 @@ Accepted by the TSC and shipped in the standard/version shown. Each links to its
 | --- | --- |
 | [0035](0035-extensions.md) | Vendor Attribution for Custom Properties |
 | [0050](0050-variables.md) | Variables |
+
+### OMMS v0.2.0
+
+| RFC | Title |
+| --- | --- |
+| [0037](0037-omms.md) | Open Maturity Model Standard (OMMS) |
 
 ## Archived RFCs
 
