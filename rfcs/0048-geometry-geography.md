@@ -4,6 +4,7 @@ Champion: Andy Petrella
 
 Authors: 
 * [Sander Bylemans](https://github.com/SBylemans)
+* [Andy Petrella](https://github.com/andypetrella)
 
 Slack: https://data-mesh-learning.slack.com/archives/C0BD76DBZC6
 
