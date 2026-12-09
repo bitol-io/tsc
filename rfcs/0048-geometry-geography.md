@@ -1,6 +1,6 @@
 # Geometry and Geography Data Types
 
-Champion: TBD
+Champion: Andy Petrella
 
 Authors: 
 * [Sander Bylemans](https://github.com/SBylemans)
