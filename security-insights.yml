@@ -1,0 +1,107 @@
+# Copyright 2026 The Bitol Contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# Security Insights metadata for tsc, read by LFX Insights to assess the
+# project against the OpenSSF OSPS Baseline.
+header:
+  schema-version: 2.2.0
+  last-updated: '2026-12-09'
+  last-reviewed: '2026-12-09'
+  url: https://raw.githubusercontent.com/bitol-io/tsc/main/security-insights.yml
+  comment: |
+    Security Insights metadata for the Bitol open standards project. This file
+    covers the whole project and this repository. Maintained by the Bitol
+    Technical Steering Committee.
+
+project:
+  name: Bitol
+  homepage: https://bitol.io
+  steward:
+    uri: https://lfai.foundation
+    comment: |
+      Bitol is a project of the LF AI & Data Foundation.
+  administrators:
+    - name: Bitol Technical Steering Committee
+      affiliation: LF AI & Data Foundation
+      social: https://bitol.io/tsc
+      primary: true
+  documentation:
+    detailed-guide: https://bitol.io/tsc
+    quickstart-guide: https://bitol.io/tsc
+    code-of-conduct: https://github.com/bitol-io/.github/blob/main/CODE_OF_CONDUCT.md
+    support-policy: https://github.com/bitol-io/.github/blob/main/SECURITY.md
+  repositories:
+    - name: .github
+      url: https://github.com/bitol-io/.github
+      comment: |
+        Organisation-level community health files for the Bitol project.
+    - name: artwork
+      url: https://github.com/bitol-io/artwork
+      comment: |
+        Project logos and visual identity assets.
+    - name: definitions
+      url: https://github.com/bitol-io/definitions
+      comment: |
+        Working definitions shared across the Bitol standards.
+    - name: tsc
+      url: https://github.com/bitol-io/tsc
+      comment: |
+        Technical Steering Committee: governance, RFCs and meeting records.
+    - name: open-data-contract-standard
+      url: https://github.com/bitol-io/open-data-contract-standard
+      comment: |
+        The Open Data Contract Standard (ODCS), JSON Schema and specification.
+    - name: open-data-product-standard
+      url: https://github.com/bitol-io/open-data-product-standard
+      comment: |
+        The Open Data Product Standard (ODPS), JSON Schema and specification.
+    - name: open-maturity-model-standard
+      url: https://github.com/bitol-io/open-maturity-model-standard
+      comment: |
+        The Open Maturity Model Standard (OMMS), JSON Schema and specification.
+    - name: open-observability-results-standard
+      url: https://github.com/bitol-io/open-observability-results-standard
+      comment: |
+        The Open Observability Results Standard (OORS), JSON Schema and specification.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/bitol-io/.github/blob/main/SECURITY.md
+    contact:
+      name: Bitol Technical Steering Committee
+      social: https://bitol.io/tsc
+      primary: true
+    comment: |
+      Report vulnerabilities privately through GitHub Security Advisories on the
+      affected repository. Do not open a public issue for an unfixed
+      vulnerability. See SECURITY.md for the full process and expected
+      response times.
+
+repository:
+  url: https://github.com/bitol-io/tsc
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  core-team:
+    - name: Bitol Technical Steering Committee
+      affiliation: LF AI & Data Foundation
+      social: https://bitol.io/tsc
+      primary: true
+  documentation:
+    contributing-guide: https://github.com/bitol-io/tsc/blob/main/CONTRIBUTING.md
+    security-policy: https://github.com/bitol-io/.github/blob/main/SECURITY.md
+    governance: https://github.com/bitol-io/tsc
+  license:
+    url: https://github.com/bitol-io/tsc/blob/main/LICENSE
+    expression: Apache-2.0
+  release:
+    distribution-points:
+      - uri: https://github.com/bitol-io/tsc/releases
+        comment: GitHub Releases, tagged with the standard version
+  security:
+    assessments:
+      self:
+        comment: |
+          Maintained by the Bitol TSC alongside the standards themselves. The
+          project follows the OpenSSF OSPS Baseline and the LF AI & Data
+          Foundation security policy.
