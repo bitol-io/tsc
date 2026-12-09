@@ -19,6 +19,8 @@ Applies to:
 * [ ] OMMS - Open Maturity Model Standard
 * [ ] OMDS - Open Metadata Difference Standard
 
+Target release: ODCS v3.3.0.
+
 ## Summary
 
 This RFC introduces two new values for `logicalType` in ODCS — `geometry` and `geography` — together with a dedicated set of `logicalTypeOptions` (`subType`, `crs`, `dimensions`, `algorithm`, `encoding`, `bbox`, `orientation`, and `epoch`) and an optional schema-level `spatialExtent` property for dataset-level discovery and spatial validation. `geometry` represents shapes in a flat-earth (planar/Euclidean) coordinate system; `geography` represents coordinates on a round-earth (spherical/ellipsoidal) model. Both align with ISO 19125-1 (Simple Features for SQL), Apache Iceberg v3, GeoArrow, GeoParquet 2.0, and the Apache Parquet native `GEOMETRY` / `GEOGRAPHY` logical types. `physicalType` carries the target system's native column type, while `encoding` in `logicalTypeOptions` acts as an optional serialisation hint when geospatial values are stored in generic physical types such as `STRING`, `BINARY`, or `JSON`.
@@ -97,7 +99,7 @@ Option values are case-sensitive and written exactly as shown in the table: `sub
 ### Example 1: Minimal — a GPS coordinate column
 
 ```yaml
-apiVersion: v3.2.0
+apiVersion: v3.3.0
 kind: DataContract
 id: vehicle-locations
 name: Vehicle Locations
@@ -121,7 +123,7 @@ schema:
 ### Example 2: Structured — a cadastral parcel table with polygons
 
 ```yaml
-apiVersion: v3.2.0
+apiVersion: v3.3.0
 kind: DataContract
 id: cadastral-parcels
 name: Cadastral Parcels
@@ -206,6 +208,8 @@ The `crs` option accepts several forms:
 - **OGC URN identifiers** — e.g. `urn:ogc:def:crs:EPSG::4326`, `urn:ogc:def:crs:OGC::CRS84`.
 - **Inline PROJJSON** — a full PROJJSON document as a JSON string, for CRSs that cannot be referenced by an authority code.
 
+Parquet's `srid:<id>` and `projjson:<key>` CRS forms are **not** accepted in ODCS. A tool importing from Parquet MUST resolve them to an authority code, an OGC URN, or an inline PROJJSON document (see [Tool implementation](#tool-implementation)).
+
 Common values:
 
 | CRS name                                                 | Authority code (recommended) | OGC URN                        |
@@ -238,7 +242,7 @@ The `subType` option maps directly to the ISO 19125-1 Simple Features geometry h
 
 #### Mapping to GeoParquet 2.0 `geometry_types`
 
-GeoParquet 2.0 expresses the set of subtypes present in a column as an array of strings under `geometry_types`, with dimension suffixes baked into each string (` Z`, ` M`, ` ZM`). ODCS keeps `subType` (a string or array of strings) and `dimensions` (`XY`, `XYZ`, `XYM`, `XYZM`) as separate options, in line with the rest of `logicalTypeOptions`. The mapping is lossless and unambiguous:
+GeoParquet 2.0 expresses the set of subtypes present in a column as an array of strings under `geometry_types`, with dimension suffixes baked into each string (` Z`, ` M`, ` ZM`). ODCS keeps `subType` (a string or array of strings) and `dimensions` (`XY`, `XYZ`, `XYM`, `XYZM`) as separate options, in line with the rest of `logicalTypeOptions`. ODCS keeps its own option names; tools map them to GeoParquet's (see [Tool implementation](#tool-implementation)). The structural mapping is:
 
 | ODCS `subType` + `dimensions`               | GeoParquet 2.0 `geometry_types` entry |
 | ------------------------------------------- | ------------------------------------- |
@@ -249,6 +253,20 @@ GeoParquet 2.0 expresses the set of subtypes present in a column as an array of 
 | `[Polygon, MultiPolygon]`, `dimensions: XY` | `["Polygon", "MultiPolygon"]`         |
 
 When `subType` is omitted (any subtype accepted), the corresponding GeoParquet 2.0 form is an empty `geometry_types` array (unknown/mixed types).
+
+#### Mapping to GeoParquet 2.0 `edges`
+
+ODCS calls the edge-interpolation hint `algorithm`; GeoParquet calls the corresponding field `edges`. ODCS keeps its name, and tools map the values:
+
+| ODCS `algorithm` (geography) | GeoParquet `edges` |
+| ---------------------------- | ------------------ |
+| `spherical`                  | `spherical`        |
+| `vincenty`                   | `vincenty`         |
+| `thomas`                     | `thomas`           |
+| `andoyer`                    | `andoyer`          |
+| `karney`                     | `karney`           |
+
+When an ODCS `geography` column omits `algorithm`, its default is `spherical`, so a producer writing GeoParquet writes `edges: spherical`. For `geometry`, ODCS does not set `algorithm`; a producer writes `edges: planar` or omits the key, which defaults to `planar`.
 
 ### Spatial extent (bounding box)
 
@@ -297,6 +315,40 @@ schema:
 
 `physicalType` continues to carry the target-system column syntax, keeping the logical/physical separation consistent with the rest of ODCS. The serialisation format (WKT, WKB, etc.) is expressed via `logicalTypeOptions.encoding` because it describes how the geometry value is encoded, not which storage system holds it.
 
+## Tool implementation
+
+ODCS is the lingua franca: a contract states geospatial types in ODCS terms, and tools convert between ODCS and the target format on import and export. The rules below are the tools' responsibility, not additional ODCS fields.
+
+### Import: Parquet, GeoParquet or Iceberg → ODCS
+
+- **CRS**: Parquet also accepts `srid:<id>` and `projjson:<key>`. ODCS does not; an importer MUST resolve either form to an authority code, an OGC URN, or an inline PROJJSON document.
+- **CRS default**: when the source omits `crs`, the importer MUST write `OGC:CRS84` explicitly, because `crs` is required in ODCS.
+- **`geometry_types`**: split each entry into `subType` and `dimensions` — `Point Z` becomes `subType: Point` and `dimensions: XYZ`. An empty `geometry_types` becomes an omitted `subType`.
+- **`edges`**: map to `algorithm` for `geography`. `planar` has no ODCS equivalent; omit `algorithm`, or import the column as `geometry`.
+- **`encoding`**: WKB becomes `encoding: wkb`.
+- **`bbox`**: copy XY, XYZ and XYZM boxes. M-only bounds in Parquet statistics have no GeoParquet `bbox` form; keep them only if the target ODCS document uses the XYM `bbox` hint.
+- **`orientation`**: copy `counterclockwise`.
+
+### Export: ODCS → Parquet, GeoParquet or Iceberg
+
+- **CRS**: GeoParquet metadata accepts inline PROJJSON or `null`, never an authority code. A tool MUST expand authority codes and OGC URNs to PROJJSON for that metadata; the Parquet logical type may keep an authority code.
+- **`subType` → `geometry_types`**: write the set actually present in the data, which may be a subset of the allowed `subType`, and append ` Z`, ` M` or ` ZM` from `dimensions`.
+- **`algorithm` → `edges`**: the lowercase ODCS values map one-to-one; for `geometry`, write `planar` or omit the key.
+- **`encoding`**: only `wkb` maps to GeoParquet's required `encoding`; every other ODCS value MUST be transcoded to WKB for a native Parquet or GeoParquet column.
+- **`bbox`**: write XY, XYZ or XYZM. An XYM `bbox` is an ODCS-only hint and has no GeoParquet equivalent; write the XY box.
+- **`epoch`**: carry it in the target's metadata where the target supports a coordinate epoch; otherwise document it outside the format.
+- **Defaults**: never rely on the target's `OGC:CRS84` default to fill a missing ODCS `crs`.
+
+### Open tool issues
+
+- Resolve Parquet `srid:` and `projjson:` CRS forms to an ODCS-accepted form.
+- Split `geometry_types` into `subType` plus `dimensions`.
+- Map `edges` to `algorithm`, including the `planar` case.
+- Expand authority codes and OGC URNs to PROJJSON for GeoParquet metadata.
+- Handle M-only bounds across the ODCS XYM `bbox`, Parquet statistics and the GeoParquet `bbox`.
+- Convert casing: ODCS uses lowercase `algorithm` and `encoding`, Parquet uses uppercase algorithm values, GeoParquet uses lowercase `edges`.
+- Transcode non-WKB `encoding` values to WKB.
+
 ## Alternatives
 
 ### Alternative A: `logicalType: binary` for WKB columns (rejected)
@@ -336,6 +388,20 @@ TBD.
 - **Composable with other RFCs**: Works with [RFC-0034](0034-measures-and-dimensions.md) (geospatial columns can coexist with measures and dimensions) and [RFC-0041](0041-synonyms.md) (synonyms on geospatial columns aid discovery).
 - **Validator impact**: Contract validators MUST warn (or error) when `logicalType` is `geometry` or `geography` and `logicalTypeOptions.crs` is absent — requiring an explicit CRS prevents silent datum and axis-order assumptions (e.g. `EPSG:4326` vs `OGC:CRS84`, or WGS 84 vs ETRS89/NAD83). Validators SHOULD warn when `logicalTypeOptions.encoding` is absent **only when `physicalType` is a generic container type** (such as `STRING`, `BINARY`, or `JSON`); validators MUST NOT require `encoding` for native spatial column types. Validators MAY also check column values against declared `bbox` and/or table-level `spatialExtent` (reprojecting to `spatialExtent.crs` when needed) as a data quality check.
 - **Binary support**: The original issue request for a binary logical type is addressed by combining `logicalType: geometry` (or `geography`) with `logicalTypeOptions.encoding: wkb`.
+
+## Changelog
+
+**2026-12-09**
+
+- Champion: Andy Petrella.
+- Authors: Andy Petrella and Jean-Georges Perrin added.
+- Working-group Slack channel linked.
+- Target release set to ODCS v3.3.0; examples updated from v3.2.0.
+- Option values declared case-sensitive: ISO 19125-1 CamelCase `subType`, uppercase `dimensions`, lowercase `algorithm` and `encoding`.
+- `encoding` for generic physical containers documented as a warning, not a requirement.
+- ODCS keeps `subType` and `algorithm`; the GeoParquet `geometry_types` and `edges` mappings are documented.
+- CRS accepts authority codes, OGC URNs and inline PROJJSON only; Parquet `srid:` and `projjson:` forms are delegated to tools.
+- New “Tool implementation” section covering import/export conversion and open tool issues.
 
 ## References
 
