@@ -5,7 +5,7 @@ Champion: Andy Petrella
 Authors: 
 * [Sander Bylemans](https://github.com/SBylemans)
 
-Slack: TBD.
+Slack: https://data-mesh-learning.slack.com/archives/C0BD76DBZC6
 
 GitHub issue: [244](https://github.com/bitol-io/open-data-contract-standard/issues/244)
 
