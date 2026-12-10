@@ -44,6 +44,7 @@ Proposed or under discussion — not yet approved by the TSC. These are what rem
 | [0069](0069-unit.md) | `unit` Field for Schema Properties |
 | [0070](0070-sla-units.md) | Units for SLA properties |
 | [0071](0071-sla-latency-freshness.md) | Latency and freshness in SLA properties |
+| [0072](0072-conformance.md) | Contract-Wide Conformance Declarations |
 
 ## Approved RFCs
 
