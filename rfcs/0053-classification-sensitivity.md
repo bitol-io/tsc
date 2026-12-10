@@ -93,7 +93,7 @@ classification:
         justification: Handling tier selected for this use.
 ```
 
-Each provenance entry requires `method` (`manual`, `ai-assisted`, or `automated`), `vendor`, and `at`. `at` is an RFC 3339 date-time in UTC (`Z`): when the field received its current value. A stable, authority-qualified `author` is required for `manual` and `ai-assisted`, and optional for `automated`. Optional `justification` must be nonblank and at most 4,000 UTF-8 bytes.
+Each provenance entry requires `method` (`manual`, `ai-assisted`, or `automated`), `vendor`, and `at`. `at` is a timestamp in UTC, using ISO 8601 (as `contractCreatedTs` does): when the field received its current value. A stable, authority-qualified `author` is required for `manual` and `ai-assisted`, and optional for `automated`. Optional `justification` must be nonblank and at most 4,000 UTF-8 bytes.
 
 Trusted manual attribution marks a human pin; other methods remain unpinned. Tools establish trust through authorized authoring or a protected repository. The serialized claim alone does not authenticate its author. Provenance records the current value, without a separate pin flag, confidence, history, or derivation proof. RFC-0054 reuses this structure.
 
