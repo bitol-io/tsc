@@ -155,7 +155,7 @@ The property's `logicalTypeOptions.format`, when present, still describes how th
 
 Two layers:
 
-1. **The declaration.** The JSON schema validates `conformance` itself: an object with `additionalProperties: false`, `minProperties: 1`, and a closed `enum` per parameter. It also rejects arrays and per-object overrides by construction.
+1. **The declaration.** The JSON schema validates `conformance` itself: an object with `additionalProperties: false`, `minProperties: 1`, and a closed `enum` per parameter. Arrays are rejected by the type; a per-object override is rejected wherever the enclosing object is closed.
 2. **The governed literals.** JSON Schema cannot validate one part of a document against a grammar selected by another part, so the standard publishes a profile-aware check and a fixture per parameter value. Implementations SHOULD run it; the fixtures are the shared definition of "validates under this grammar".
 
 Each registered parameter value ships at least one positive and one negative fixture. Two negative examples, which is how the no-mixing rule is enforced mechanically:
