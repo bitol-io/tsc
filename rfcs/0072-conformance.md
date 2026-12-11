@@ -21,7 +21,7 @@ Applies to:
 
 ## Summary
 
-Add an optional top-level `conformance` object to ODCS, ODPS and OORS. It declares, once for the whole document, which named conventions the document follows. Three parameters ship first: `temporal` (ISO 8601, RFC 3339, or RFC 9557), `qualityDimensions` (the vocabulary used in `quality[].dimension` and `results[].dimension`), and `numbers` (decimal separator). Each parameter takes exactly one value; there are no per-object overrides and no arrays. When the block is absent, the conventions the document's `apiVersion` already implies apply. The change is additive and non-breaking.
+Add an optional top-level `conformance` object to ODCS, ODPS and OORS. It declares, once for the whole document, which named conventions the document follows. Four parameters ship first: `temporal` (ISO 8601, RFC 3339, or RFC 9557), `qualityDimensions` (the vocabulary used in `quality[].dimension` and `results[].dimension`), `slaProperties` (the vocabulary used in `slaProperties[].property`), and `numbers` (decimal separator). Each parameter takes exactly one value; there are no per-object overrides and no arrays. When the block is absent, the conventions the document's `apiVersion` already implies apply. The change is additive and non-breaking.
 
 ## Motivation
 
@@ -30,7 +30,7 @@ The standard leaves two classes of convention implicit today:
 - **Dates.** The documentation says ISO 8601 is the default, while the JSON schema asserts `format: date-time`, which is RFC 3339. Neither statement tells a reader which grammar the literals in a given document actually follow, so tools guess, and two tools can guess differently. RFC 9557 is now also on the table.
 - **Data quality dimensions.** `dimension` is a closed seven-value enum. [RFC-0060](0060-dq-dimensions.md) proposes opening it to any identifier. That trades one problem for another: values become valid but not interpretable, and two consumers can read the same rule differently.
 
-A contract that declares one convention for the whole document is checkable. A contract that leaves it implicit is not. The block also keeps the standard small: one declaration replaces the alternative of adding a format field to every temporal property and a vocabulary field to every dimension.
+A contract that declares one convention for the whole document is checkable. A contract that leaves it implicit relies on the defaults of its `apiVersion` (see [Defaults](#defaults)). The block also keeps the standard small: one declaration replaces the alternative of adding a format field to every temporal property and a vocabulary field to every dimension.
 
 Alignment with the guiding values:
 
@@ -59,6 +59,7 @@ When the block, or one of its parameters, is absent, these values apply. They re
 | --- | --- | --- |
 | `temporal` | `iso8601` | `contractCreatedTs` and `productCreatedTs` are documented as "Timestamp in UTC […], using ISO 8601"; OORS `observedAt` and `run.startedAt` as ISO 8601. |
 | `qualityDimensions` | `dataQoS` | ODCS "Valid Values for Dimension": the seven dimensions and their synonyms. OORS `results[].dimension` is documented as "following ODCS data quality dimensions". ODPS has no dimension field. |
+| `slaProperties` | `undefined` | ODCS "Valid Values for SLA Properties" *recommends* the Data QoS list, and `slaProperties` allows "no limit on the type of properties". ODPS and OORS have no SLA properties. |
 | `numbers` | `dot` | Not stated; every example in the three standards uses a period. |
 
 ### Scope
@@ -70,6 +71,7 @@ The block governs the **document** (contract, product or results), not the data 
 | Document metadata timestamps and dates | `contractCreatedTs` (ODCS), `productCreatedTs` (ODPS), `team.members[].dateIn` and `team.members[].dateOut`, `observedAt` and `run.startedAt` (OORS) |
 | Temporal literals in examples | `examples` of properties whose `logicalType` is `date`, `timestamp` or `time` |
 | Data quality dimensions | `quality[].dimension` (ODCS), `results[].dimension` (OORS) |
+| SLA properties | `slaProperties[].property` (ODCS) |
 | Numbers written as text | descriptions, `customProperties`, and `examples` |
 
 Not governed:
@@ -105,6 +107,19 @@ The documentation also describes metadata timestamps as UTC. The block does not 
 `dataQoS` is the default. The ODCS v3.2.0 JSON schema enumerates the seven full names but not the synonyms; that is a schema defect, tracked in [ODCS#384](https://github.com/bitol-io/open-data-contract-standard/issues/384), and the documentation wins. OORS v0.8.1 examples use `volume` and `validity`, which are not in `dataQoS`; they are fixed in [OORS#23](https://github.com/bitol-io/open-observability-results-standard/issues/23). When a vocabulary is declared, every `quality[].dimension` and `results[].dimension` value MUST belong to it; an unknown value makes the document non-conforming. `undefined` makes RFC-0060's openness an explicit decision rather than an omission.
 
 RFC-0060 is amended accordingly, not superseded: its array of open strings stays, and the declared vocabulary closes the values when a producer asks for closure.
+
+### `slaProperties`
+
+| Value | Vocabulary | Default |
+| --- | --- | --- |
+| `dataQoS` | The SLA properties ODCS v3.2.0 recommends, with their synonyms: `availability` (`av`), `throughput` (`th`), `errorRate` (`er`), `generalAvailability` (`ga`), `endOfSupport` (`es`), `endOfLife` (`el`), `retention` (`re`), `frequency` (`fy`), `latency` (`ly`), `timeToDetect` (`td`), `timeToNotify` (`tn`), `timeToRepair` (`tr`). | no |
+| `undefined` | No vocabulary asserted. Any property name is allowed, as in ODCS v3.2.0. | **yes** |
+
+`undefined` is the default because ODCS v3.2.0 only recommends the list and allows any other property. A producer that wants the list enforced declares `dataQoS`; every `slaProperties[].property` value MUST then belong to it. As the documentation states, values are case-insensitive.
+
+The list is append-only, like every value list here (see [Appendix B](#appendix-b-adding-a-parameter)). If [RFC-0071](0071-sla-latency-freshness.md) is approved, `freshness` (`fr`) is added to `dataQoS`. The parameter governs only the property name; values and units stay as the SLA section and [RFC-0070](0070-sla-units.md) define them.
+
+**No conflict with OMMS.** OMMS owns no SLA vocabulary, so there is no `omms` value. The ODCS maturity models published with OMMS count `slaProperties` entries (for example "at least 3 operational aspects") and check that `scheduler` and `schedule` are present. They never test the property name against a list. Declaring `dataQoS` therefore leaves every OMMS score unchanged. A future OMMS criterion may restrict a count to the declared vocabulary with `arguments.in`, as it already does for dimensions.
 
 ### `numbers`
 
@@ -241,7 +256,7 @@ Rejected. A version pins the whole standard, not one convention, and cannot expr
 - Validators gain a profile-aware check. Editors offer the values as autocomplete, one choice per parameter.
 - [RFC-0060](0060-dq-dimensions.md) gains the closure it lacks: declared when a producer wants it, open only by explicit `undefined`.
 - [RFC-0017](approved/odcs-v3.1.0/0017-new-date-types.md) is unchanged. Logical types, `timezone` and `defaultTimezone` still describe the property; the block sets the document's default grammar for temporal literals.
-- OMMS may reference `conformance.qualityDimensions` instead of repeating a dimension list in its criteria.
+- OMMS may reference `conformance.qualityDimensions` instead of repeating a dimension list in its criteria. The block does not go against OMMS: it constrains which values a document may use, while OMMS scores what a document contains. No OMMS criterion changes meaning, and no maturity score changes.
 - OORS v0.9.0 carries the same block. `results[].dimension` follows the declared vocabulary, so a results document can state the vocabulary of the contract it reports on.
 
 ## References
