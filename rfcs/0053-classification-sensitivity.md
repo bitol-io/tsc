@@ -4,7 +4,7 @@ Champion: TBD — seeking a TSC champion
 
 Authors: Thomas Brackin
 
-Slack: `#rfc-0053-data-categorization-and-sensitivity`
+Slack: `#rfc-0053-54-data-classification-and-taxonomy`
 
 GitHub issue: [#80](https://github.com/bitol-io/tsc/issues/80) (relates to [open-data-contract-standard#137](https://github.com/bitol-io/open-data-contract-standard/issues/137) and [open-data-contract-standard#282](https://github.com/bitol-io/open-data-contract-standard/issues/282))
 
@@ -38,7 +38,7 @@ A column may have both a data category, such as contact information, and a handl
 | `value` | non-empty string | Yes | Exact term key in the referenced taxonomy. |
 | `provenance` | object | No | Current attribution for the assignment's fields; see below. |
 
-Each referenced declaration MUST have a unique ID and resolve to an ODTS `DataTaxonomy` through an immutable, version-specific URL. The URL and the artifact's `name` and `version` identify the taxonomy version. A policy-document link cannot serve as a taxonomy assignment target. Missing, duplicate, unresolved, or non-taxonomy references and unknown term values are invalid.
+Each referenced declaration MUST have a unique ID and resolve to an ODTS `DataTaxonomy`. Its `url` takes any form an ODCS reference takes: a file name in the contract's folder, a path relative to that folder, a `file://` path, or a URL. A relative reference resolves within the same version of the repository as the contract. The resolved artifact's `name` and `version` identify the taxonomy version. A policy-document link cannot serve as a taxonomy assignment target. Missing, duplicate, unresolved, or non-taxonomy references and unknown term values are invalid.
 
 Array order has no meaning. Each element may have at most one assignment per taxonomy; duplicates are invalid even when their values match. An empty array explicitly records no assignments; an absent field makes no assertion. Assignments apply to their own element without cascading to children or changing parents. ODTS defines retired-term warnings and ranked aggregation checks.
 
@@ -51,7 +51,7 @@ authoritativeDefinitions:
     url: https://governance.example.com/taxonomies/customer-data_v2_0_0.odts.yaml
   - id: handling
     type: Taxonomy
-    url: https://governance.example.com/taxonomies/handling_v1_0_0.odts.yaml
+    url: ../taxonomies/handling.odts.yaml
 
 schema:
   - name: customers
@@ -93,7 +93,7 @@ classification:
         justification: Handling tier selected for this use.
 ```
 
-Each provenance entry requires `method` (`manual`, `ai-assisted`, or `automated`), `vendor`, and `at`. A stable, authority-qualified `author` is required for `manual` and `ai-assisted`, and optional for `automated`. Optional `justification` must be nonblank and at most 4,000 UTF-8 bytes.
+Each provenance entry requires `method` (`manual`, `ai-assisted`, or `automated`), `vendor`, and `at`. `at` is a timestamp in UTC, using ISO 8601 (as `contractCreatedTs` does): when the field received its current value. A stable, authority-qualified `author` is required for `manual` and `ai-assisted`, and optional for `automated`. Optional `justification` must be nonblank and at most 4,000 UTF-8 bytes.
 
 Trusted manual attribution marks a human pin; other methods remain unpinned. Tools establish trust through authorized authoring or a protected repository. The serialized claim alone does not authenticate its author. Provenance records the current value, without a separate pin flag, confidence, history, or derivation proof. RFC-0054 reuses this structure.
 
