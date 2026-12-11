@@ -90,7 +90,7 @@ Not governed:
 
 Every temporal literal in a governed location MUST validate under the declared grammar. The declaration is a floor, not a menu: a value valid under a narrower grammar is still valid under a wider one, but a document may not declare one grammar and use another. The grammars and their relations are in [Appendix A](#appendix-a-temporal-grammars-and-relations).
 
-`iso8601` is the default because the documentation of ODCS v3.2.0, ODPS v1.1.0 and OORS v0.8.1 says ISO 8601. Their JSON schemas assert `format: date-time`, which is RFC 3339 and narrower; that is a schema defect, tracked in [ODCS#383](https://github.com/bitol-io/open-data-contract-standard/issues/383), [ODPS#59](https://github.com/bitol-io/open-data-product-standard/issues/59) and [OORS#22](https://github.com/bitol-io/open-observability-results-standard/issues/22), and the documentation wins. A document may therefore carry `20261210T090000Z` or `2026-344`. Tools that assert `format` must validate against the declared profile instead (see [Validation](#validation)).
+`iso8601` is the default because the documentation of ODCS v3.2.0, ODPS v1.1.0 and OORS v0.8.1 says ISO 8601.
 
 The documentation also describes metadata timestamps as UTC. The block does not change that: `contractCreatedTs` and `productCreatedTs` stay in UTC whatever grammar is declared.
 
@@ -101,7 +101,6 @@ The documentation also describes metadata timestamps as UTC. The block does not 
 | `dataQoS` | The seven dimensions ODCS v3.2.0 documents: `accuracy`, `completeness`, `conformity`, `consistency`, `coverage`, `timeliness`, `uniqueness`, with their short synonyms (`ac`, `cp`, `cf`, `cs`, `cv`, `tm`, `uq`). This is also the vocabulary OMMS cites. | **yes** |
 | `dama` | DAMA-DMBOK data quality dimensions, including `validity`. | no |
 | `edm` | EDM Council data quality dimensions. | no |
-| `omms` | Defer to the vocabulary owned by the Open Maturity Model Standard. Today it is the same seven; the model may extend it without an ODCS revision. | no |
 | `undefined` | No vocabulary asserted. Identifiers are open, as [RFC-0060](0060-dq-dimensions.md) proposes. | no |
 
 `dataQoS` is the default. The ODCS v3.2.0 JSON schema enumerates the seven full names but not the synonyms; that is a schema defect, tracked in [ODCS#384](https://github.com/bitol-io/open-data-contract-standard/issues/384), and the documentation wins. OORS v0.8.1 examples use `volume` and `validity`, which are not in `dataQoS`; they are fixed in [OORS#23](https://github.com/bitol-io/open-observability-results-standard/issues/23). When a vocabulary is declared, every `quality[].dimension` and `results[].dimension` value MUST belong to it; an unknown value makes the document non-conforming. `undefined` makes RFC-0060's openness an explicit decision rather than an omission.
@@ -119,7 +118,7 @@ RFC-0060 is amended accordingly, not superseded: its array of open strings stays
 
 The list is append-only, like every value list here (see [Appendix B](#appendix-b-adding-a-parameter)). If [RFC-0071](0071-sla-latency-freshness.md) is approved, `freshness` (`fr`) is added to `dataQoS`. The parameter governs only the property name; values and units stay as the SLA section and [RFC-0070](0070-sla-units.md) define them.
 
-**No conflict with OMMS.** OMMS owns no SLA vocabulary, so there is no `omms` value. The ODCS maturity models published with OMMS count `slaProperties` entries (for example "at least 3 operational aspects") and check that `scheduler` and `schedule` are present. They never test the property name against a list. Declaring `dataQoS` therefore leaves every OMMS score unchanged. A future OMMS criterion may restrict a count to the declared vocabulary with `arguments.in`, as it already does for dimensions.
+**No conflict with OMMS.** OMMS owns no SLA vocabulary. The ODCS maturity models published with OMMS count `slaProperties` entries (for example "at least 3 operational aspects") and check that `scheduler` and `schedule` are present. They never test the property name against a list. Declaring `dataQoS` therefore leaves every OMMS score unchanged. A future OMMS criterion may restrict a count to the declared vocabulary with `arguments.in`, as it already does for dimensions.
 
 ### `numbers`
 
