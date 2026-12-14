@@ -2,11 +2,12 @@
 
 The RFC (request for comments) process provides a consistent, controlled path for changes to the Bitol standards — ODCS, ODPS, OORS, OOCS, OMMS, OMDS, OSDS, ODMS — so that all stakeholders can be confident about the project's direction.
 
-This page doubles as a **dashboard**. Open RFCs under discussion are listed first, followed by everything that has been approved (and in which standard and version), and finally the archived proposals. Every row links to its document.
+This page doubles as a **dashboard**. Open RFCs under discussion are listed first, then the candidates for the next release, followed by everything that has been approved (and in which standard and version), and finally the archived proposals. Every row links to its document.
 
 ## Contents
 
 - [Open RFCs](#open-rfcs) — proposed / in discussion / awaiting a vote
+- [Candidates for the next release](#candidates-for-the-next-release) — early list for March 2027
 - [Approved RFCs](#approved-rfcs) — accepted by the TSC, grouped by standard and version
 - [Archived RFCs](#archived-rfcs) — not approved as-is (may have morphed into other RFCs)
 - [The RFC process](#the-rfc-process)
@@ -15,36 +16,57 @@ This page doubles as a **dashboard**. Open RFCs under discussion are listed firs
 
 Proposed or under discussion — not yet approved by the TSC. These are what remains to be worked on.
 
-| RFC | Title |
-| --- | --- |
-| [0011](0011-lineage.md) | Lineage |
-| [0015](0015-business-definitions.md) | Business Definitions |
-| [0019](0019-global-context.md) | Global Context |
-| [0020](0020-named-objects.md) | Named objects |
-| [0027](0027-unstructured-data-quality.md) | Unstructured Data Quality for ODCS & ODPS |
-| [0031](0031-relatesTo.md) | Informational Relationship Types |
-| [0032](0032-imports.md) | Imports — Reusing Definitions Across Contracts |
-| [0039](0039-omds.md) | Open Metadata Difference Standard (OMDS) |
-| [0040](0040-oocs.md) | Open Orchestration and Control Standard (OOCS) |
-| [0044](0044-osds.md) | Open Semantic Definition Standard (OSDS) |
-| [0048](0048-geometry-geography.md) | Geometry and Geography Data Types |
-| [0052](0052-blob-storage-file-logical-type.md) | Schema's Blob logicalType |
-| [0053](0053-classification-sensitivity.md) | Taxonomy-backed classification assignments |
-| [0054](0054-odts.md) | Open Data Taxonomy Standard (ODTS) |
-| [0055](0055-delta-server-type.md) | Delta Lake server type |
-| [0056](0056-oaas.md) | Open Access Agreement Standard (OAAS) |
-| [0060](0060-dq-dimensions.md) | Open Data Quality Dimensions |
-| [0062](0062-signatures.md) | Signatures — integrity and provenance for every Bitol document |
-| [0063](0063-single-artifact.md) | Single Artifact — embedding referenced documents for delivery |
-| [0064](0064-mcp-server-type.md) | MCP server type |
-| [0065](0065-odata-server-type.md) | OData server type |
-| [0066](0066-deprecate-odps-deprecated-flag.md) | Deprecate the `deprecated` flag on ODPS data products and ports |
-| [0067](0067-oucs.md) | Open Use Case Standard (OUCS) |
-| [0068](0068-odms.md) | Open Data Mesh Standard (ODMS) |
-| [0069](0069-unit.md) | `unit` Field for Schema Properties |
-| [0070](0070-sla-units.md) | Units for SLA properties |
-| [0071](0071-sla-latency-freshness.md) | Latency and freshness in SLA properties |
-| [0072](0072-conformance.md) | Contract-Wide Conformance Declarations |
+| RFC | Title | Champion |
+| --- | --- | --- |
+| [0011](0011-lineage.md) | Lineage | Dirk Van de Poel |
+| [0015](0015-business-definitions.md) | Business Definitions | Martin, Simon, JGP |
+| [0019](0019-global-context.md) | Global Context | Diego Carvallo |
+| [0020](0020-named-objects.md) | Named objects | Andrea Gioia |
+| [0027](0027-unstructured-data-quality.md) | Unstructured Data Quality for ODCS & ODPS | Jean-Georges Perrin |
+| [0031](0031-relatesTo.md) | Informational Relationship Types | Diego Carvallo |
+| [0032](0032-imports.md) | Imports — Reusing Definitions Across Contracts | Diego Carvallo |
+| [0039](0039-omds.md) | Open Metadata Difference Standard (OMDS) | Jean-Georges Perrin |
+| [0040](0040-oocs.md) | Open Orchestration and Control Standard (OOCS) | Jean-Georges Perrin |
+| [0044](0044-osds.md) | Open Semantic Definition Standard (OSDS) | Jean-Georges Perrin |
+| [0048](0048-geometry-geography.md) | Geometry and Geography Data Types | Andy Petrella |
+| [0052](0052-blob-storage-file-logical-type.md) | File Object Storage Layout via `logicalType: blob` | Patrick Beitsma |
+| [0053](0053-classification-sensitivity.md) | Taxonomy-backed classification assignments | TBD |
+| [0054](0054-odts.md) | Open Data Taxonomy Standard (ODTS) | TBD |
+| [0055](0055-delta-server-type.md) | Delta Lake server type | Patrick Beitsma |
+| [0056](0056-oaas.md) | Open Access Agreement Standard (OAAS) | Simon Harrer |
+| [0060](0060-dq-dimensions.md) | Open Data Quality Dimensions | Patrick Beitsma |
+| [0062](0062-signatures.md) | Signatures — integrity and provenance for every Bitol document | Jean-Georges Perrin |
+| [0063](0063-single-artifact.md) | Single Artifact — embedding referenced documents for delivery | Jean-Georges Perrin |
+| [0064](0064-mcp-server-type.md) | MCP server type | Jean-Georges Perrin |
+| [0065](0065-odata-server-type.md) | OData server type | Simon Harrer |
+| [0066](0066-deprecate-odps-deprecated-flag.md) | Deprecate the `deprecated` flag on ODPS data products and ports | Simon Harrer |
+| [0067](0067-oucs.md) | Open Use Case Standard (OUCS) | Simon Harrer |
+| [0068](0068-odms.md) | Open Data Mesh Standard (ODMS) | Jean-Georges Perrin |
+| [0069](0069-unit.md) | `unit` Field for Schema Properties | Simon Harrer |
+| [0070](0070-sla-units.md) | Units for SLA properties | Jean-Georges Perrin |
+| [0071](0071-sla-latency-freshness.md) | Latency and freshness in SLA properties | Jean-Georges Perrin |
+| [0072](0072-conformance.md) | Contract-Wide Conformance Declarations | Jean-Georges Perrin |
+| [0073](0073-references.md) | One Reference Notation for All Bitol Standards | Jean-Georges Perrin |
+
+## Candidates for the next release
+
+The next planned release is **March 2027** (releases are in March and September). This is an early list: RFCs may be added, moved or closed. A candidate is not approved until the TSC votes on it; once approved, it is merged into the standard's `dev` branch and moves to [Approved RFCs](#approved-rfcs).
+
+| RFC | Title | Standards |
+| --- | --- | --- |
+| [0048](0048-geometry-geography.md) | Geometry and Geography Data Types | ODCS |
+| [0052](0052-blob-storage-file-logical-type.md) | File Object Storage Layout via `logicalType: blob` | ODCS |
+| [0055](0055-delta-server-type.md) | Delta Lake server type | ODCS |
+| [0060](0060-dq-dimensions.md) | Open Data Quality Dimensions | ODCS, OORS |
+| [0062](0062-signatures.md) | Signatures — integrity and provenance for every Bitol document | ODCS, ODPS, OORS, others |
+| [0063](0063-single-artifact.md) | Single Artifact — embedding referenced documents for delivery | ODCS, ODPS |
+| [0064](0064-mcp-server-type.md) | MCP server type | ODCS |
+| [0065](0065-odata-server-type.md) | OData server type | ODCS |
+| [0066](0066-deprecate-odps-deprecated-flag.md) | Deprecate the `deprecated` flag on ODPS data products and ports | ODPS |
+| [0069](0069-unit.md) | `unit` Field for Schema Properties | ODCS |
+| [0070](0070-sla-units.md) | Units for SLA properties | ODCS |
+| [0071](0071-sla-latency-freshness.md) | Latency and freshness in SLA properties | ODCS |
+| [0072](0072-conformance.md) | Contract-Wide Conformance Declarations | ODCS, ODPS, OORS |
 
 ## Approved RFCs
 
