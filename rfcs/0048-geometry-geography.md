@@ -86,11 +86,11 @@ When geospatial values are stored inside a generic physical column (`STRING`, `B
 | Option       | Applies to            | Required | Type    | Description                                                                                                                                                                                                                                        |
 | ------------ | --------------------- | -------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `subType`    | geometry, geography   | No       | string or array | The geometry subtype(s) per ISO 19125-1. Accepts a single string or an array of strings (e.g. `[Polygon, MultiPolygon]`) from `Point`, `LineString`, `Polygon`, `MultiPoint`, `MultiLineString`, `MultiPolygon`, `GeometryCollection`. Values are case-sensitive and written exactly as spelled in ISO 19125-1. When omitted, any subtype is accepted. |
-| `crs`         | geometry, geography   | Yes      | string  | The Coordinate Reference System. Accepted forms: authority codes (e.g. `OGC:CRS84`, `EPSG:4326`) — **recommended**; OGC URN identifiers (e.g. `urn:ogc:def:crs:OGC::CRS84`, `urn:ogc:def:crs:EPSG::4326`); or an inline PROJJSON document (as a JSON string). **Required** for both `geometry` and `geography` — omitting the CRS forces silent assumptions around datum (e.g. WGS 84 vs ETRS89/NAD83) and axis order (`EPSG:4326` vs `OGC:CRS84`). For standard WGS 84 `(longitude, latitude)` geographic data, `OGC:CRS84` is recommended (aligning with GeoJSON, GeoParquet 2.0, Parquet native geospatial, and Iceberg v3). |
-| `dimensions` | geometry, geography   | No       | string  | Coordinate axes present: `XY` (2D, default), `XYZ` (3D with elevation/altitude), `XYM` (2D with linear measure), or `XYZM` (3D with elevation and measure). Explicit axis labels avoid ambiguity between `XYZ` and `XYM`. |
-| `algorithm`   | geography only        | No       | string  | Optional interoperability hint for engines and formats supporting configurable edge interpolation between vertices (e.g. Apache Iceberg v3, GeoParquet 2.0, Apache Parquet). One of `spherical` (great-circle arcs on a sphere, default), `vincenty` (Vincenty's formulae on an ellipsoid), `thomas`, `andoyer`, or `karney` (GeographicLib). Ignored for `geometry` (edges are always planar). |
+| `crs`         | geometry, geography   | No       | string  | The Coordinate Reference System. Accepted forms: authority codes (e.g. `OGC:CRS84`, `EPSG:4326`) — **recommended**; OGC URN identifiers (e.g. `urn:ogc:def:crs:OGC::CRS84`); or an inline PROJJSON document (as a JSON string). No default: when omitted, the CRS is unspecified. Linters SHOULD warn when omitted, unless `encoding` is `ewkt` or `ewkb`, which embed it. `geography` MUST use a geographic CRS. When declared, it MUST agree with any CRS embedded in the data. `OGC:CRS84` is recommended for `(longitude, latitude)` data. |
+| `dimensions` | geometry, geography   | No       | string  | Coordinate axes present: `XY`, `XYZ` (3D with elevation/altitude), `XYM` (2D with linear measure), or `XYZM`. No default: when omitted, dimensionality is unspecified (mixed or unknown). |
+| `algorithm`   | geography only        | No       | string  | Optional hint for edge interpolation between vertices. One of `spherical` (great-circle arcs on a sphere), `vincenty`, `thomas`, `andoyer`, or `karney`. No default: when omitted, the interpolation is unspecified. MUST NOT be set on `geometry` (edges are always planar). |
 | `encoding`    | geometry, geography   | No       | string  | Optional serialisation hint indicating how the geometry value is encoded when stored in a generic `physicalType` (`STRING`, `BINARY`, `JSON`) or during file interchange. One of `wkb` (canonical for GeoParquet 2.0 and Parquet native geospatial), `wkt`, `geojson`, `ewkt`, `ewkb`. When `physicalType` is a generic container, omitting `encoding` is permitted but validators SHOULD warn; `encoding` is never required for native spatial column types. |
-| `bbox`        | geometry, geography   | No       | array   | Expected contractual spatial bounds of the column, expressed in the column's own `crs` (distinct from mutable observed physical file statistics). Format: `[xmin, ymin, xmax, ymax]` for `XY`; `[xmin, ymin, zmin, xmax, ymax, zmax]` for `XYZ`; `[xmin, ymin, mmin, xmax, ymax, mmax]` for `XYM`; `[xmin, ymin, zmin, mmin, xmax, ymax, zmax, mmax]` for `XYZM`. Used as a spatial extent validation hint. |
+| `bbox`        | geometry, geography   | No       | array   | Expected contractual spatial bounds in the column's own `crs`. Length MUST be 4, 6 or 8: `[xmin, ymin, xmax, ymax]` (XY); `[xmin, ymin, zmin, xmax, ymax, zmax]` (XYZ); `[xmin, ymin, zmin, mmin, xmax, ymax, zmax, mmax]` (XYZM). A 4-value box is valid for any `dimensions`; a box MUST NOT declare an axis absent from `dimensions`. Measure-only (XYM) bounds are not expressible. |
 | `orientation` | geometry, geography   | No       | string  | Optional interoperability hint for polygon ring winding order (matching GeoParquet 2.0 and RFC 7946). Currently only `counterclockwise` is defined (exterior rings counterclockwise, interior rings clockwise). Recommended for `geography` with non-planar edges to avoid ambiguity around which side of a ring is "inside". |
 | `epoch`       | geometry, geography   | No       | number  | Decimal year (e.g. `2021.47`) indicating the coordinate epoch for dynamic CRSs whose reference frames evolve over time. Optional; only meaningful when the `crs` is dynamic. |
 
@@ -222,9 +222,13 @@ Common values:
 
 `EPSG:4326` and `OGC:CRS84` refer to the same datum (WGS 84); they differ in the conventional axis order (`EPSG:4326` is officially latitude/longitude, whereas `OGC:CRS84` is longitude/latitude). GeoJSON, GeoParquet 2.0, Apache Parquet native geospatial, and Apache Iceberg v3 use `OGC:CRS84` to make `(longitude, latitude)` axis order unambiguous.
 
-`crs` is **required** for both `geometry` and `geography`. For planar `geometry`, no universal default exists; for `geography`, avoiding an implicit default prevents silent datum mismatches (e.g. WGS 84 vs ETRS89/NAD83) and axis-order confusion (`EPSG:4326` vs `OGC:CRS84`).
+`crs` is **optional** and has no default. Self-describing encodings (`ewkt`, `ewkb`, GML) carry their own CRS, and a column may mix CRSs. When `crs` is omitted, the CRS is unspecified; ODCS never assumes one.
 
-For standard global WGS 84 `(longitude, latitude)` data, **`OGC:CRS84`** is **recommended**, matching GeoJSON, GeoParquet 2.0, Apache Parquet native geospatial, and Apache Iceberg v3.
+Rules when `crs` is declared:
+
+- `geography` MUST use a geographic CRS. This needs a CRS registry, so it is checked by CRS-aware validators, not by JSON Schema.
+- It MUST agree with any CRS embedded in the data (`ewkt`/`ewkb` SRID, `geojson` which mandates `OGC:CRS84`). A mismatch is rejected.
+- Axis order follows the CRS definition, unless the encoding or format mandates otherwise: GeoJSON, Parquet, GeoParquet and Iceberg always use `(x, y)`; GML follows the CRS axis order. Use `OGC:CRS84` whenever `(longitude, latitude)` is intended.
 
 ### Geometry subtypes (ISO 19125-1)
 
@@ -242,7 +246,7 @@ The `subType` option maps directly to the ISO 19125-1 Simple Features geometry h
 
 #### Mapping to GeoParquet 2.0 `geometry_types`
 
-GeoParquet 2.0 expresses the set of subtypes present in a column as an array of strings under `geometry_types`, with dimension suffixes baked into each string (` Z`, ` M`, ` ZM`). ODCS keeps `subType` (a string or array of strings) and `dimensions` (`XY`, `XYZ`, `XYM`, `XYZM`) as separate options, in line with the rest of `logicalTypeOptions`. ODCS keeps its own option names; tools map them to GeoParquet's (see [Tool implementation](#tool-implementation)). The structural mapping is:
+GeoParquet 2.0 expresses the set of subtypes present in a column as an array of strings under `geometry_types`, with dimension suffixes baked into each string (` Z`, ` M`, ` ZM`). ODCS keeps `subType` and `dimensions` as separate, orthogonal options: 3D data can be declared without enumerating every subtype, and `bbox` validation stays simple. ODCS keeps its own option names; tools map them to GeoParquet's (see [Tool implementation](#tool-implementation)). The structural mapping is:
 
 | ODCS `subType` + `dimensions`               | GeoParquet 2.0 `geometry_types` entry |
 | ------------------------------------------- | ------------------------------------- |
@@ -252,7 +256,7 @@ GeoParquet 2.0 expresses the set of subtypes present in a column as an array of 
 | `Polygon`, `dimensions: XYZM`               | `Polygon ZM`                          |
 | `[Polygon, MultiPolygon]`, `dimensions: XY` | `["Polygon", "MultiPolygon"]`         |
 
-When `subType` is omitted (any subtype accepted), the corresponding GeoParquet 2.0 form is an empty `geometry_types` array (unknown/mixed types).
+When `subType` or `dimensions` is omitted, the corresponding GeoParquet 2.0 form is an empty `geometry_types` array (unknown).
 
 #### Mapping to GeoParquet 2.0 `edges`
 
@@ -266,7 +270,7 @@ ODCS calls the edge-interpolation hint `algorithm`; GeoParquet calls the corresp
 | `andoyer`                    | `andoyer`          |
 | `karney`                     | `karney`           |
 
-When an ODCS `geography` column omits `algorithm`, its default is `spherical`, so a producer writing GeoParquet writes `edges: spherical`. For `geometry`, ODCS does not set `algorithm`; a producer writes `edges: planar` or omits the key, which defaults to `planar`.
+ODCS `algorithm` has no default. When it is omitted, a producer omits `edges` and the target applies its own default. For `geometry`, a producer writes `edges: planar` or omits the key.
 
 ### Spatial extent (bounding box)
 
@@ -274,7 +278,7 @@ A bounding box can be declared at two levels to document the **expected contract
 
 #### Column-level `bbox`
 
-The `bbox` option in `logicalTypeOptions` records the expected spatial bounds of an individual geometry or geography column, expressed in the column's own `crs`. Format: `[xmin, ymin, xmax, ymax]` for `XY`; `[xmin, ymin, zmin, xmax, ymax, zmax]` for `XYZ`; `[xmin, ymin, mmin, xmax, ymax, mmax]` for `XYM`; `[xmin, ymin, zmin, mmin, xmax, ymax, zmax, mmax]` for `XYZM`. It serves as a contractual validation hint: values falling outside the declared bounding box indicate data quality issues.
+The `bbox` option in `logicalTypeOptions` records the expected spatial bounds of one column, in the column's own `crs`. Length is 4 (XY), 6 (XYZ) or 8 (XYZM), laid out as in the options table. Values outside the box indicate data quality issues.
 
 ```yaml
 logicalTypeOptions:
@@ -322,22 +326,30 @@ ODCS is the lingua franca: a contract states geospatial types in ODCS terms, and
 ### Import: Parquet, GeoParquet or Iceberg → ODCS
 
 - **CRS**: Parquet also accepts `srid:<id>` and `projjson:<key>`. ODCS does not; an importer MUST resolve either form to an authority code, an OGC URN, or an inline PROJJSON document.
-- **CRS default**: when the source omits `crs`, the importer MUST write `OGC:CRS84` explicitly, because `crs` is required in ODCS.
-- **`geometry_types`**: split each entry into `subType` and `dimensions` — `Point Z` becomes `subType: Point` and `dimensions: XYZ`. An empty `geometry_types` becomes an omitted `subType`.
+- **CRS default**: when the source omits `crs`, Parquet and GeoParquet define it as `OGC:CRS84`; the importer SHOULD write that explicitly.
+- **`geometry_types`**: split each entry into `subType` and `dimensions` — `Point Z` becomes `subType: Point` and `dimensions: XYZ`. An empty `geometry_types` becomes an omitted `subType` and `dimensions`.
 - **`edges`**: map to `algorithm` for `geography`. `planar` has no ODCS equivalent; omit `algorithm`, or import the column as `geometry`.
 - **`encoding`**: WKB becomes `encoding: wkb`.
-- **`bbox`**: copy XY, XYZ and XYZM boxes. M-only bounds in Parquet statistics have no GeoParquet `bbox` form; keep them only if the target ODCS document uses the XYM `bbox` hint.
+- **`bbox`**: copy XY, XYZ and XYZM boxes. Drop M-only bounds.
 - **`orientation`**: copy `counterclockwise`.
 
 ### Export: ODCS → Parquet, GeoParquet or Iceberg
 
 - **CRS**: GeoParquet metadata accepts inline PROJJSON or `null`, never an authority code. A tool MUST expand authority codes and OGC URNs to PROJJSON for that metadata; the Parquet logical type may keep an authority code.
-- **`subType` → `geometry_types`**: write the set actually present in the data, which may be a subset of the allowed `subType`, and append ` Z`, ` M` or ` ZM` from `dimensions`.
-- **`algorithm` → `edges`**: the lowercase ODCS values map one-to-one; for `geometry`, write `planar` or omit the key.
+- **`subType` → `geometry_types`**: write the set actually present in the data, which may be a subset of the allowed `subType`, and append ` Z`, ` M` or ` ZM` from `dimensions`. When `dimensions` is omitted, write an empty array (unknown).
+- **`algorithm` → `edges`**: the lowercase ODCS values map one-to-one; when omitted, omit `edges`; for `geometry`, write `planar` or omit the key.
 - **`encoding`**: only `wkb` maps to GeoParquet's required `encoding`; every other ODCS value MUST be transcoded to WKB for a native Parquet or GeoParquet column.
-- **`bbox`**: write XY, XYZ or XYZM. An XYM `bbox` is an ODCS-only hint and has no GeoParquet equivalent; write the XY box.
+- **`bbox`**: write the 4, 6 or 8 value box as is.
 - **`epoch`**: carry it in the target's metadata where the target supports a coordinate epoch; otherwise document it outside the format.
-- **Defaults**: never rely on the target's `OGC:CRS84` default to fill a missing ODCS `crs`.
+- **Defaults**: when ODCS `crs` is omitted, write `null` (unknown) in GeoParquet metadata; never rely on the target's `OGC:CRS84` default.
+
+### Validation tiers
+
+| Tier | Checks |
+| ---- | ------ |
+| ODCS JSON Schema (v3.3.0) | Option casing and enums; `algorithm` rejected on `geometry`; `srid:` and `projjson:` rejected in `crs`; `bbox` length 4/6/8 and compatible with `dimensions`; `encoding: geojson` with a `crs` other than `OGC:CRS84`. |
+| Contract linters and semantic validators (CI, catalogs, datacontract-cli) | Warning when `crs` is omitted (unless `ewkt`/`ewkb`); warning when `encoding` is omitted on a generic physical type; `geography` uses a geographic CRS (CRS registry lookup). |
+| Runtime data and DQ validators (OORS, pipelines) | `ewkt`/`ewkb` SRID matches `crs`; WKB dimensionality matches `dimensions` and `subType`; values within `bbox` and `spatialExtent`. |
 
 ### Open tool issues
 
@@ -345,7 +357,6 @@ ODCS is the lingua franca: a contract states geospatial types in ODCS terms, and
 - Split `geometry_types` into `subType` plus `dimensions`.
 - Map `edges` to `algorithm`, including the `planar` case.
 - Expand authority codes and OGC URNs to PROJJSON for GeoParquet metadata.
-- Handle M-only bounds across the ODCS XYM `bbox`, Parquet statistics and the GeoParquet `bbox`.
 - Convert casing: ODCS uses lowercase `algorithm` and `encoding`, Parquet uses uppercase algorithm values, GeoParquet uses lowercase `edges`.
 - Transcode non-WKB `encoding` values to WKB.
 
@@ -386,10 +397,35 @@ TBD.
 - **Non-breaking**: `geometry` and `geography` are new optional `logicalType` values; no existing contract is affected.
 - **Interoperable**: Maps cleanly onto PostGIS, BigQuery, Snowflake, Databricks/Iceberg v3, DuckDB, GeoParquet, and GeoArrow.
 - **Composable with other RFCs**: Works with [RFC-0034](0034-measures-and-dimensions.md) (geospatial columns can coexist with measures and dimensions) and [RFC-0041](0041-synonyms.md) (synonyms on geospatial columns aid discovery).
-- **Validator impact**: Contract validators MUST warn (or error) when `logicalType` is `geometry` or `geography` and `logicalTypeOptions.crs` is absent — requiring an explicit CRS prevents silent datum and axis-order assumptions (e.g. `EPSG:4326` vs `OGC:CRS84`, or WGS 84 vs ETRS89/NAD83). Validators SHOULD warn when `logicalTypeOptions.encoding` is absent **only when `physicalType` is a generic container type** (such as `STRING`, `BINARY`, or `JSON`); validators MUST NOT require `encoding` for native spatial column types. Validators MAY also check column values against declared `bbox` and/or table-level `spatialExtent` (reprojecting to `spatialExtent.crs` when needed) as a data quality check.
+- **Validator impact**: see [Validation tiers](#validation-tiers). `crs` and `encoding` are never required by the schema; their absence is a linter warning. Validators MUST NOT require `encoding` for native spatial column types.
+- **Silent on physical layout**: ODCS does not restrict nested or repeated geometry columns, or primary-key and unique use. Those constraints belong to target-format tools.
 - **Binary support**: The original issue request for a binary logical type is addressed by combining `logicalType: geometry` (or `geography`) with `logicalTypeOptions.encoding: wkb`.
 
+## Appendix A: Resolved open questions
+
+| # | Question | Outcome |
+| - | -------- | ------- |
+| 1 | `crs` enforcement | Optional, no default; linter warning when omitted. |
+| 2 | Geography CRS | Geographic CRS required; CRS-aware validators check it. |
+| 3 | `algorithm` | Optional, no default; rejected on `geometry`. |
+| 4 | `dimensions` | Kept separate from `subType`; no default. |
+| 5 | `bbox` | Length 4, 6 or 8; XYM dropped; compatible with `dimensions`. |
+| 6 | Embedded CRS | Must agree with declared `crs`. |
+| 7 | Physical constraints | ODCS stays silent. |
+| 8 | Axis order | Follows the CRS, unless the encoding or format mandates `(x, y)`. |
+
+Raised by Sander Bylemans' GIS colleague and still open: measures exist only in OGC Simple Features and not in every format (e.g. GML), so `dimensions` and `subType` can disagree. Tier 3 covers WKB; other formats are left to their tools.
+
 ## Changelog
+
+**2026-12-14**
+
+- Open questions resolved after review by Sander Bylemans and Andy Petrella (Appendix A).
+- `crs` optional with no default; `geography` requires a geographic CRS; declared `crs` must agree with embedded CRS.
+- `algorithm` and `dimensions` have no default; `algorithm` rejected on `geometry`.
+- `bbox` length 4, 6 or 8; XYM bounds dropped.
+- Axis-order rule added; ODCS silent on Parquet and Iceberg physical constraints.
+- Validation tiers added; tool import/export rules updated.
 
 **2026-12-09**
 
