@@ -19,7 +19,7 @@ Applies to:
 
 ## Summary
 
-Add `odata` as a server `type` to describe data served through an [OData](https://www.odata.org/) service, and define how OData entity sets map to existing schema fields. No new schema-level fields are introduced.
+Add `odata` as a server `type` to describe data served through an [OData](https://www.odata.org/) service, and define how OData entity sets and singletons map to schema objects. Introduce a new optional `resourceUrl` field on schema objects to enable overriding the default OData resource URL.
 
 ## Motivation
 
@@ -36,11 +36,11 @@ Add `odata` to the list of allowed server `type` values, with the following fiel
 | `type`            | string | Yes      | `odata`                                                                                                            |
 | `location`        | string | Yes      | Service root URL of the OData service.                                                                             |
 | `protocolVersion` | string | Yes      | OData protocol version the service must support: `2.0`, `3.0` or `4.0`; compatible later versions also satisfy the requirement. A 4.01 service satisfies `4.0`.    |
+| `metadataUrl`     | string | No       | URL of the metadata document. An absolute URL or a relative URL reference resolved against `location`. Defaults to `{location}/$metadata` when omitted. |
 
-The ODCS server identifies the OData service, and each ODCS schema object identifies one OData entity set or singleton in it. URLs are resolved by the OData conventions and are not stored:
+The ODCS server identifies the OData service, and each ODCS schema object identifies one OData entity set or singleton in it. `physicalName` identifies the entity set or singleton in the OData model. 
 
-- Metadata document: `{location}/$metadata`
-- Entity set or singleton: `{location}/{physicalName}`
+A new schema-object optional field `resourceUrl`  enables overriding the default resource URL (`{location}/{physicalName}`). The `resourceUrl` can be an absolute URL or a relative URL reference resolved against the selected server's `location`.
 
 ### Example 1: Minimal
 
@@ -53,6 +53,8 @@ servers:
 ```
 
 ### Example 2: Structured — WHO reference data
+
+`resourceUrl` is omitted, so the entity-set URL defaults to `https://xmart-api-public-uat.who.int/refmart/REF_COUNTRY`.
 
 ```yaml
 servers:
@@ -126,6 +128,12 @@ The following changes to the ODCS JSON Schema are proposed as part of this RFC. 
       "description": "Service root URL of the OData service.",
       "examples": ["https://services.odata.org/V4/TripPinService/"]
     },
+    "metadataUrl": {
+      "type": "string",
+      "minLength": 1,
+      "format": "uri-reference",
+      "description": "Optional URL of the OData metadata document. An absolute URL or a relative URL reference resolved against location. When omitted, defaults to {location}/$metadata."
+    },
     "protocolVersion": {
       "type": "string",
       "description": "OData protocol version the service must support; compatible later versions also satisfy the requirement."
@@ -135,7 +143,22 @@ The following changes to the ODCS JSON Schema are proposed as part of this RFC. 
 }
 ```
 
+`metadataUrl` is not included in `required`. Its fallback is computed by tooling from `location`, rather than expressed as a JSON Schema `default`.
+
 4. Add `entitySet` and `singleton` to the documented examples of the schema object's `physicalType`.
+
+5. Add the optional `resourceUrl` field to `$defs/SchemaObject/properties`:
+
+```json
+"resourceUrl": {
+  "type": "string",
+  "minLength": 1,
+  "format": "uri-reference",
+  "description": "Optional URL of the resource represented by this schema object. An absolute URL or a relative URL reference resolved against the selected server's location."
+}
+```
+
+Do not add `resourceUrl` to `required`. The OData fallback is a tooling resolution rule, not a JSON Schema `default`: it is computed from the selected server and schema object.
 
 ## Alternatives
 
@@ -151,8 +174,8 @@ Extend `api` with a `protocol` field (`rest`, `odata`, `graphql`). Rejected: the
 
 ## Consequences
 
-- Nonbreaking change: adds a new optional server type.
-- Tooling can test a contract against the service's `$metadata` (schema checks without fetching data) and fetch records per entity set, following OData paging.
+- Nonbreaking change: adds a new optional server type and an optional schema-object field, `resourceUrl`.
+- Tooling can test a contract against the service's metadata document and fetch records per entity set, following OData paging.
 
 ## References
 
@@ -160,3 +183,4 @@ Extend `api` with a `protocol` field (`rest`, `odata`, `graphql`). Rejected: the
 - [OData Version 4.01 Part 1: Protocol](https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part1-protocol.html)
 - [OData Version 4.01 Part 2: URL Conventions](https://docs.oasis-open.org/odata/odata/v4.01/odata-v4.01-part2-url-conventions.html)
 - [OData Common Schema Definition Language (CSDL) XML Version 4.01](https://docs.oasis-open.org/odata/odata-csdl-xml/v4.01/odata-csdl-xml-v4.01.html)
+- [OData Version 3.0 Core Protocol, section 10.1.2: Metadata Document Request](https://www.odata.org/documentation/odata-version-3-0/odata-version-3-0-core-protocol/)
